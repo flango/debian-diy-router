@@ -614,15 +614,21 @@ wg genkey | tee server_private.key | wg pubkey > server_public.key
 wg genkey | tee phone_private.key | wg pubkey > phone_public.key
 wg genkey | tee tablet_private.key | wg pubkey > tablet_public.key
 wg genkey | tee laptop_private.key | wg pubkey > laptop_public.key
-(umask 077; wg genkey | tee laptop_private.key | wg pubkey > laptop_public.key && wg genpsk > laptop_psk.key)
 
 # Clients preshared keys
 wg genpsk > phone_psk.key
 wg genpsk > tablet_psk.key
 wg genpsk > laptop_psk.key
 
-# Make sure correct permissions are set for keys
+# Just to really make sure correct permissions are set for keys
 chmod 600 *.key
+
+# Making new keys later on
+use sudo -i and then umask 077 before generating any new keys
+```bash
+sudo -i
+umask 077
+```
 
 ```
 
