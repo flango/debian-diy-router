@@ -673,6 +673,7 @@ AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
 ```
 Get keys
+Name of the key file will be listed above the key using command below, making it easy to see.
 ```bash
 sudo -i
 head -n 1 *.key
