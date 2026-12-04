@@ -624,7 +624,7 @@ wg genpsk > laptop_psk.key
 chmod 600 *.key
 ```
 
-#### Making new keys later on
+#### 5.1.1 Making new keys later on
 use sudo -i and then umask 077 before generating any new keys
 ```bash
 sudo -i
@@ -672,8 +672,8 @@ Endpoint = <PUBLIC_WAN_IP_OR_DDNS>:51820
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
 ```
-Get keys
-Name of the key file will be listed above the key using command below, making it easy to see.
+### 5.4 Get keys
+Name of the key file will be listed above the key using command below, making it easy to see keys and key names.
 ```bash
 sudo -i
 head -n 1 *.key
