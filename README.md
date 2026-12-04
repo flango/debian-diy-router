@@ -610,10 +610,20 @@ cd /root
 # Server
 wg genkey | tee server_private.key | wg pubkey > server_public.key
 
-# Clients
+# Clients key pairs
 wg genkey | tee phone_private.key | wg pubkey > phone_public.key
 wg genkey | tee tablet_private.key | wg pubkey > tablet_public.key
 wg genkey | tee laptop_private.key | wg pubkey > laptop_public.key
+(umask 077; wg genkey | tee laptop_private.key | wg pubkey > laptop_public.key && wg genpsk > laptop_psk.key)
+
+# Clients preshared keys
+wg genpsk > phone_psk.key
+wg genpsk > tablet_psk.key
+wg genpsk > laptop_psk.key
+
+# Make sure correct permissions are set for keys
+chmod 600 *.key
+
 ```
 
 ### 5.2 Server Interface Assignment (`wg0.conf`)
@@ -627,12 +637,15 @@ Address = 10.8.0.1/24
 ListenPort = 51820
 [Peer]
 PublicKey = <PASTE_CONTENTS_OF_phone_public.key>
+PresharedKey = <PASTE_CONTENTS_OF_phone_psk.key>
 AllowedIPs = 10.8.0.2/32
 [Peer]
 PublicKey = <PASTE_CONTENTS_OF_tablet_public.key>
+PresharedKey = <PASTE_CONTENTS_OF_tablet_psk.key>
 AllowedIPs = 10.8.0.3/32
 [Peer]
 PublicKey = <PASTE_CONTENTS_OF_laptop_public.key>
+PresharedKey = <PASTE_CONTENTS_OF_laptop_psk.key>
 AllowedIPs = 10.8.0.4/32
 ```
 ```bash
@@ -648,6 +661,7 @@ Address = 10.8.0.2/24
 DNS = 10.8.0.1
 [Peer]
 PublicKey = <PASTE_CONTENTS_OF_server_public.key>
+PresharedKey = PresharedKey = <PASTE_CONTENTS_OF_phone_psk.key>
 Endpoint = <PUBLIC_WAN_IP_OR_DDNS>:51820
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
@@ -659,10 +673,13 @@ cat server_public.key
 cat server_private.key
 cat phone_public.key
 cat phone_private.key
+cat phone_psk.key
 cat tablet_public.key
 cat tablet_private.key
+cat tablet_psk.key
 cat laptop_public.key
 cat laptop_private.key
+cat laptop_psk.key
 exit
 ```
 Render an administrative, inline terminal deployment link profile for rapid QR capture over the air:
