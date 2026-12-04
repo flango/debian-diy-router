@@ -625,13 +625,13 @@ chmod 600 *.key
 
 # Making new keys later on
 use sudo -i and then umask 077 before generating any new keys
+```
 
 ```bash
 sudo -i
 umask 077
 ```
 
-```
 
 ### 5.2 Server Interface Assignment (`wg0.conf`)
 ```bash
