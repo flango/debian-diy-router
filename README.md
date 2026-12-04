@@ -624,7 +624,7 @@ wg genpsk > laptop_psk.key
 chmod 600 *.key
 ```
 
-### Making new keys later on
+#### Making new keys later on
 use sudo -i and then umask 077 before generating any new keys
 ```bash
 sudo -i
