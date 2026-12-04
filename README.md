@@ -667,7 +667,7 @@ Address = 10.8.0.2/24
 DNS = 10.8.0.1
 [Peer]
 PublicKey = <PASTE_CONTENTS_OF_server_public.key>
-PresharedKey = PresharedKey = <PASTE_CONTENTS_OF_phone_psk.key>
+PresharedKey = <PASTE_CONTENTS_OF_phone_psk.key>
 Endpoint = <PUBLIC_WAN_IP_OR_DDNS>:51820
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
@@ -675,17 +675,7 @@ PersistentKeepalive = 25
 Get keys
 ```bash
 sudo -i
-cat server_public.key
-cat server_private.key
-cat phone_public.key
-cat phone_private.key
-cat phone_psk.key
-cat tablet_public.key
-cat tablet_private.key
-cat tablet_psk.key
-cat laptop_public.key
-cat laptop_private.key
-cat laptop_psk.key
+head -n 1 *.key
 exit
 ```
 Render an administrative, inline terminal deployment link profile for rapid QR capture over the air:
