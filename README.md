@@ -604,8 +604,8 @@ if it doesn't exists and write the IP and HOSTNAME beneath it.
 ```bash
 sudo mkdir -p /etc/wireguard && sudo -i
 cd /etc/wireguard
-umask 077
 cd /root
+umask 077
 
 # Server
 wg genkey | tee server_private.key | wg pubkey > server_public.key
