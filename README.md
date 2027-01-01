@@ -717,7 +717,6 @@ sudo -i
 umask 077
 ```
 
-
 ### 5.2 Server Interface Assignment (`wg0.conf`)
 ```bash
 nano /etc/wireguard/wg0.conf
