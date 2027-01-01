@@ -332,12 +332,12 @@ table inet filter {
     }
 
     chain output {
-        type nat hook prerouting priority dstnat; policy accept;
+        type filter hook output priority filter; policy accept;
     }
 
     # NAT CHAINS (Integrated safely inside the family-independent 'inet' table)
     chain prerouting {
-        type nat hook prerouting priority filter; policy accept;
+        type nat hook prerouting priority dstnat; policy accept;
 
         # Bypass DNS hijack ONLY for port 53 traffic from @dns_bypass
         iifname $LAN1_IF ip saddr @dns_bypass meta l4proto { tcp, udp } th dport 53 accept
