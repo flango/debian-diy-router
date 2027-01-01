@@ -248,6 +248,11 @@ table inet filter {
         elements = { 192.168.10.91, 192.168.10.92, 192.168.10.93 }
     }
 
+    set ftp_whitelist {
+        type ipv4_addr
+        elements = { 123.123.123.123 }
+    }
+	
     chain input {
         type filter hook input priority filter; policy drop;
 
@@ -320,23 +325,25 @@ table inet filter {
         # EXAMPLES
         # HOST1 (192.168.10.70)
         ## FTP
-        #iif "enp2s0" tcp dport { 990, 40000-40100 } dnat ip to 192.168.10.70
+        #iif $WAN_IF tcp dport { 990, 40000-40100 } dnat ip to 192.168.10.70
+		# OR rule below for using the ftp_whitelist set, remember to change the dummy ip in that set
+        #iif $WAN_IF ip saddr @ftp_whitelist tcp dport { 990, 40000-40100 } dnat ip to 192.168.10.70
         ## MINECRAFT BEDROCK DEDICATED SERVER
-        #iif "enp2s0" tcp dport 19134 dnat ip to 192.168.10.70
-        #iif "enp2s0" udp dport { 19134, 19145-19154 } dnat ip to 192.168.10.70
+        #iif "$WAN_IF tcp dport 19134 dnat ip to 192.168.10.70
+        #iif $WAN_IF udp dport { 19134, 19145-19154 } dnat ip to 192.168.10.70
 
         # HOST2 (192.168.10.5)
         ## SUNSHINE
-        #iif "enp2s0" tcp dport { 47984, 47989, 48010 } dnat ip to 192.168.10.5
-        #iif "enp2s0" udp dport { 47998-48000, 48002, 48010 } dnat ip to 192.168.10.5
+        #iif $WAN_IF tcp dport { 47984, 47989, 48010 } dnat ip to 192.168.10.5
+        #iif $WAN_IF udp dport { 47998-48000, 48002, 48010 } dnat ip to 192.168.10.5
         ## XBOX APP PORTFORWARD
-        #iif "enp2s0" tcp dport 3074 dnat ip to 192.168.10.5
-        #iif "enp2s0" udp dport 3074 dnat ip to 192.168.10.5
+        #iif $WAN_IF tcp dport 3074 dnat ip to 192.168.10.5
+        #iif $WAN_IF udp dport 3074 dnat ip to 192.168.10.5
 
         # XBOX SERIES S (192.168.10.93)
         ## ALTERNATE ONLINE PORT
-        #iif "enp2s0" tcp dport 50589 dnat ip to 192.168.10.93
-        #iif "enp2s0" udp dport 50589 dnat ip to 192.168.10.93
+        #iif $WAN_IF tcp dport 50589 dnat ip to 192.168.10.93
+        #iif $WAN_IF udp dport 50589 dnat ip to 192.168.10.93
     }
 
     chain postrouting {
