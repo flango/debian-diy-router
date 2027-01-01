@@ -156,6 +156,8 @@ net.ipv6.conf.default.forwarding = 0
 ```
 IPv6 supported version
 ```ini
+# Enable IPv4 forward
+# ipv4 forward = 1 needed for router function
 net.ipv4.ip_forward = 1
 # ipv6 default forwarding template for router
 net.ipv6.conf.all.forwarding = 1
