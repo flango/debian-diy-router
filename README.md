@@ -120,7 +120,7 @@ iface enp3s0 inet static
 	address 192.168.10.1
 	netmask 255.255.255.0
 ```
-IPv6 version
+IPv6 supported version
 ```ini
 # WAN Interface
 auto enp2s0
