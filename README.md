@@ -183,7 +183,7 @@ sudo sysctl --load=/etc/sysctl.d/99-router-latency.conf
 > [!WARNING]
 > Double-check that your active LAN interface matches `enp3s0` exactly in the configuration blocks below before executing rules to avoid getting permanently locked out of SSH.
 
-### 3.1 Current Standard: nftables (Recommended)
+### 3.1 My current Standard: nftables (Recommended) IPv4 only as default
 ```bash
 nano nftables.conf
 ```
@@ -192,6 +192,11 @@ nano nftables.conf
 
 # 1. Clear any existing rules for a clean, atomic reload
 flush ruleset
+
+# 2. Interface Definitions (Edit these to match your hardware)
+define WAN_IF = "enp2s0"
+define LAN1_IF = "enp3s0"
+define VPN_IF = "wg0"
 
 table inet filter {
     # Define your IP sets natively (Shared cleanly across filter and NAT chains)
@@ -202,7 +207,7 @@ table inet filter {
 
     set dns_bypass {
         type ipv4_addr
-        elements = { 192.168.10.91, 192.168.10.92, 192.168.10.93, 192.168.10.99 }
+        elements = { 192.168.10.91, 192.168.10.92, 192.168.10.93 }
     }
 
     chain input {
@@ -211,104 +216,133 @@ table inet filter {
         # Allow established and related traffic (Stateful inspection)
         ct state established,related accept
 
+        # Drop only malformed, out-of-window, or unrecognized packets
+        ct state invalid drop
+
         # Allow Loopback (Localhost) - handles both IPv4 and IPv6 loopback
         iif "lo" accept
 
-        # Router-Only IPv6 ICMP Handling
-        ip6 nexthdr icmpv6 accept
+        # --- IPv6 Handling, drop as default, accept needed for ipv6 ---
+        # Router Advertisements & Neighbor Discovery (SLAAC / gateway discovery)
+        iifname $WAN_IF ip6 nexthdr icmpv6 icmpv6 type {
+            nd-router-advert,
+            nd-neighbor-solicit,
+            nd-neighbor-advert,
+            packet-too-big,
+            destination-unreachable,
+            time-exceeded,
+            parameter-problem
+        } drop
 
-        # IPv4 Specific Rules
-        iif "enp3s0" icmp type echo-request accept
+        # Allow incoming Ping (ICMP Echo) only from the Local LAN
+        iifname $LAN1_IF icmp type echo-request accept
 
-        # Allow LAN and VPN clients access to local router services
-        iif "enp3s0" accept
-        iifname "wg0" accept 
+        # Allow LAN and VPN clients access to local router services (DNS, DHCP, SSH)
+        iifname $LAN1_IF accept
+        iifname $VPN_IF accept
+
+        # DHCPv6 client (if your ISP uses DHCPv6 or prefix delegation), drop default, accept needed for ipv6
+        iifname $WAN_IF udp dport 546 drop
 
         # Allow WAN incoming connection for WireGuard handshake packets
-        iif "enp2s0" udp dport 51820 accept
+        iifname $WAN_IF udp dport 51820 accept
 
-        # Allow WAN incoming connection for IPv6 DHCPv6 support to get public IPv6 address
-        iif "enp2s0" udp dport 546 accept
-
-        # Explicitly drop any remaining incoming traffic hitting the WAN interface
-        iif "enp2s0" drop
+        # Explicitly drop any remaining incoming traffic hitting the WAN interface (enp2s0)
+        iifname $WAN_IF drop
     }
 
     chain forward {
         type filter hook forward priority filter; policy drop;
 
-        # Allow established and related traffic
-        ct state established,related accept
-
-        # OFFLINE SET BLOCKS (Checked immediately after established connections)
+        # OFFLINE SET BLOCKS (Checked immediately before established connections)
         # Block offline set from sending data out to WAN (enp2s0)
-        iif "enp3s0" oif "enp2s0" ip saddr @offline drop
+        iifname $LAN1_IF oifname $WAN_IF ip saddr @offline drop
 
         # Block unsolicited internet traffic (enp2s0) from hitting offline set
-        iif "enp2s0" oif "enp3s0" ip daddr @offline drop
+        iifname $WAN_IF oifname $LAN1_IF ip daddr @offline drop
 
-        # Block DoT so standard devices fall back to Port 53
-        iif "enp3s0" ip saddr != @dns_bypass tcp dport 853 drop
-        iif "enp3s0" ip saddr != @dns_bypass udp dport 853 drop
+        # Allow established and related traffic (Stateful inspection)
+        ct state established,related accept
+
+        # Dynamically fix MTU/MSS issues for WireGuard (TCPMSS clamping)
+        tcp flags & (syn|rst) == syn tcp option maxseg size set rt mtu
+
+        # Block DoT so standard devices fall back to Port 53 (where they get hijacked to dnsmasq)
+        iifname $LAN1_IF ip saddr != @dns_bypass meta l4proto { tcp, udp } th dport 853 reject
 
         # AUTOMATIC PORT FORWARDING FILTER
         # Securely allows any traffic that matches a DNAT rule in the prerouting chain.
         ct status dnat accept
 
+        # IPv6 Drop and Safe Reject Rules
+        ## Reject internal IPv6 traffic trying to go out to WAN so devices instantly fail over to IPv4, comment out this rule if enabling ipv6
+        iifname $LAN1_IF oifname $WAN_IF meta nfproto ipv6 reject with icmpv6 type admin-prohibited
+
         # IPv4 Forwarding & Outbound Routing
         # Route internal traffic out to the internet
-        iif "enp3s0" oif "enp2s0" accept
-        iifname "wg0" oif "enp2s0" accept 
+        iifname $LAN1_IF oifname $WAN_IF accept
+        iifname $VPN_IF oifname $WAN_IF accept
 
         # Inter-LAN / Inter-VPN Local Forwarding
-        iif "enp3s0" oifname "wg0" accept 
-        iifname "wg0" oif "enp3s0" accept 
+        iifname $LAN1_IF oifname $VPN_IF accept
+        iifname $VPN_IF oifname $LAN1_IF accept
 
-        # Dynamically fix MTU/MSS issues for WireGuard
-        tcp flags & (syn|rst) == syn tcp option maxseg size set rt mtu
+        # Global Drops (Handles all unhandled traffic, including any rogue IPv6 transit)
+        iifname $WAN_IF drop
 
-        # IPv6 Drop and Safe Reject Rules
-        ## 1. Global Drops (Handles all unhandled traffic, including any rogue IPv6 transit)
-        iif "enp2s0" drop
-
-        ## 2. Reject internal IPv6 traffic trying to go out to WAN so devices instantly fail over to IPv4
-        iif "enp3s0" oif "enp2s0" meta nfproto ipv6 reject with icmpv6 type admin-prohibited
     }
 
     chain output {
-        type filter hook output priority filter; policy accept;
+        type nat hook prerouting priority dstnat; policy accept;
     }
 
-    # FIX: Native NAT chains must utilize their standard hook priority levels
+    # NAT CHAINS (Integrated safely inside the family-independent 'inet' table)
     chain prerouting {
-        type nat hook prerouting priority dstnat; policy accept;
+        type nat hook prerouting priority filter; policy accept;
 
-        # FORCE ROUTER DNS (HIJACK PORT 53 EXCEPTION)
-        iif "enp3s0" ip saddr @dns_bypass accept
+        # Bypass DNS hijack ONLY for port 53 traffic from @dns_bypass
+        iifname $LAN1_IF ip saddr @dns_bypass meta l4proto { tcp, udp } th dport 53 accept
 
         # For ALL other devices, redirect their Port 53 requests to local dnsmasq
-        iif "enp3s0" udp dport 53 redirect to :53
-        iif "enp3s0" tcp dport 53 redirect to :53
+		## LAN1
+        iifname $LAN1_IF udp dport 53 redirect to :53
+        iifname $LAN1_IF tcp dport 53 redirect to :53
+		## VPN
+        iifname $VPN_IF udp dport 53 redirect to :53
+        iifname $VPN_IF tcp dport 53 redirect to :53
+
+        # Redirect NTP port to local chrony ntp server on the router (applies to ALL devices)
+        iifname $LAN1_IF udp dport 123 redirect to :123
 
         # PORT FORWARDING DNAT RULES
 
-        # EXAMPLE (192.168.10.70)
+        # EXAMPLES
+        # HOST1 (192.168.10.70)
         ## FTP
-        #iif "enp2s0" tcp dport { 990, 40000-40100 } dnat ip to 192.168.10.70
-        ## MINECRAFT
-        #iif "enp2s0" tcp dport 19134 dnat ip to 192.168.10.70
-        #iif "enp2s0" udp dport { 19134, 19145-19154 } dnat ip to 192.168.10.70
+        #iifname $WAN_IF tcp dport { 990, 40000-40100 } dnat ip to 192.168.10.70
+        ## MINECRAFT BEDROCK DEDICATED SERVER
+        #iifname $WAN_IF tcp dport 19134 dnat ip to 192.168.10.70
+        #iifname $WAN_IF udp dport { 19134, 19145-19154 } dnat ip to 192.168.10.70
+
+        # HOST2 (192.168.10.5)
         ## SUNSHINE
-        #iif "enp2s0" tcp dport { 47984, 47989, 48010 } dnat ip to 192.168.10.70
-        #iif "enp2s0" udp dport { 47998-48000, 48002, 48010 } dnat ip to 192.168.10.70
+        #iifname $WAN_IF tcp dport { 47984, 47989, 48010 } dnat ip to 192.168.10.5
+        #iifname $WAN_IF udp dport { 47998-48000, 48002, 48010 } dnat ip to 192.168.10.5
+        ## XBOX APP PORTFORWARD
+        #iifname $WAN_IF tcp dport 3074 dnat ip to 192.168.10.5
+        #iifname $WAN_IF udp dport 3074 dnat ip to 192.168.10.5
+
+        # XBOX CONSOLE (192.168.10.93)
+        ## ALTERNATE ONLINE PORT
+        #iifname $WAN_IF tcp dport 50589 dnat ip to 192.168.10.93
+        #iifname $WAN_IF udp dport 50589 dnat ip to 192.168.10.93
     }
 
-    # FIX: Native NAT chains must utilize their standard hook priority levels
     chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
 
         # NAT/Masquerade local IPv4 traffic into the WAN interface IP
-        oif "enp2s0" masquerade
+        meta nfproto ipv4 oifname $WAN_IF masquerade
     }
 }
 
