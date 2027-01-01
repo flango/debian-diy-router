@@ -548,6 +548,7 @@ timeout: 500
 
 listen_addresses:
   - 127.0.0.1@5353
+#  - 0::1@5353
 
 upstream_recursive_servers:
 
@@ -614,7 +615,7 @@ cache-size=30000
 
 # --- Stubby for DOT ---
 server=127.0.0.1#5353
-server=::1#5353
+#server=::1#5353
 
 # --- ipv6 filter ---
 filter-AAAA
@@ -677,7 +678,7 @@ sudo systemctl is-enabled chrony && sudo systemctl is-active chrony
 ```bash
 sudo chronyc clients
 ```
-#### Should look like this
+#### Should look something like this when clients have used it
 ```text
 Hostname                      NTP   Drop Int IntL Last     Cmd   Drop Int  Last
 ===============================================================================
