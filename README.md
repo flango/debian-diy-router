@@ -234,7 +234,7 @@ table inet filter {
     # Define your IP sets natively (Shared cleanly across filter and NAT chains)
     set offline {
         type ipv4_addr
-        elements = { 192.168.10.201, 192.168.10.202, 192.168.10.203, 192.168.10.204 }
+        elements = { 192.168.10.199, 192.168.10.201, 192.168.10.202, 192.168.10.203, 192.168.10.204 }
     }
 
     set dns_bypass {
@@ -608,25 +608,45 @@ if you dont have one use touch command to set a dummy file that can be replaced 
 sudo nano /etc/dnsmasq.conf
 ```
 ```ini
+# Configuration file for dnsmasq.
+
+# --- Interface & Binding ---
 except-interface=enp2s0
-listen-address=127.0.0.1,192.168.10.1,10.8.0.1
+listen-address=::1,127.0.0.1,192.168.10.1,10.8.0.1
+
+# --- Local Domain & Privacy ---
+#Dnsmasq uses the last domain= line in the file as the default to hand out to DHCP clients. If you want your devices to default to .odin, make sure domain=odin is the last one mentioned.
+# --- Multiple Local Domains ---
 domain=asgard
 local=/asgard/
+
+# --- Hostname Logic ---
+# Adds .lan or .odin to short names from /etc/hosts
 expand-hosts
+# Don't forward "naked" hostnames to the internet
 domain-needed
+# Don't forward reverse-lookups for private IPs
 bogus-priv
+
+# Stop reading /etc/resolv.conf if you are using manual servers below
 no-resolv
 
-#here DHCP range is set from 120 to 180, thats more than enough for me, static ips i use outside that range
-dhcp-range=192.168.10.120,192.168.10.180,255.255.255.0,24h
+# --- DHCP ---
+dhcp-range=192.168.10.120,192.168.10.180,255.255.255.0,12h
 dhcp-option=option:router,192.168.10.1
 dhcp-option=option:dns-server,192.168.10.1
 dhcp-authoritative
 
+# --- Ad-Blocking & Caching ---
+# Move your blocklist here
 addn-hosts=/etc/hosts_adblocking
 cache-size=30000
 
+# --- Stubby for DOT ---
 server=127.0.0.1#5353
+server=::1#5353
+
+# --- ipv6 filter ---
 filter-AAAA
 ```
 ```bash
