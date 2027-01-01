@@ -464,77 +464,6 @@ table inet filter {
 ```
 </details>
 
-
-<details>
-    <summary>Click here to view the legacy IPTables setup (Deprecated)</summary>
-
-```bash
-sudo apt install iptables-persistent -y
-```
-### 3. Firewall Construction (IPv4 & IPv6 Templates)
-
-#### 3.1 IPv4 Filter Set (`rules.v4`)
-```bash
-nano rules.v4
-```
-```text
-*mangle
-:PREROUTING ACCEPT [0:0]
-:INPUT ACCEPT [0:0]
-:FORWARD ACCEPT [0:0]
-:OUTPUT ACCEPT [0:0]
-:POSTROUTING ACCEPT [0:0]
-COMMIT
-*filter
-:INPUT DROP [0:0]
-:FORWARD DROP [0:0]
-:OUTPUT ACCEPT [0:0]
--A INPUT -m state --state RELATED,ESTABLISHED -j ACCEPT
--A INPUT -i lo -j ACCEPT
--A INPUT -i enp3s0 -j ACCEPT
--A INPUT -i wg0 -j ACCEPT
--A INPUT -i enp2s0 -p udp -m udp --dport 51820 -j ACCEPT
--A FORWARD -m state --state RELATED,ESTABLISHED -j ACCEPT
--A FORWARD -i enp3s0 -o enp2s0 -j ACCEPT
--A FORWARD -i wg0 -o enp2s0 -j ACCEPT
--A FORWARD -i enp3s0 -o wg0 -j ACCEPT
--A FORWARD -i wg0 -o enp3s0 -j ACCEPT
--A FORWARD -p tcp -m tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
-COMMIT
-*nat
-:PREROUTING ACCEPT [0:0]
-:INPUT ACCEPT [0:0]
-:OUTPUT ACCEPT [0:0]
-:POSTROUTING ACCEPT [0:0]
--A POSTROUTING -o enp2s0 -j MASQUERADE
-COMMIT
-```
-
-#### 3.2 IPv6 Filter Set (`rules.v6`)
-```bash
-nano rules.v6
-```
-```text
-*filter
-:INPUT DROP [0:0]
-:FORWARD DROP [0:0]
-:OUTPUT ACCEPT [0:0]
--A INPUT -m state --state RELATED,ESTABLISHED -j ACCEPT
--A INPUT -i lo -j ACCEPT
--A INPUT -i enp3s0 -p ipv6-icmp -j ACCEPT
--A INPUT -i wg0 -p ipv6-icmp -j ACCEPT
--A INPUT -i enp2s0 -p ipv6-icmp -m icmp6 --icmpv6-type 2 -j ACCEPT
--A INPUT -i enp2s0 -p ipv6-icmp -m icmp6 --icmpv6-type 3 -j ACCEPT
--A INPUT -i enp2s0 -p ipv6-icmp -m icmp6 --icmpv6-type 4 -j ACCEPT
--A INPUT -p ipv6-icmp -m icmp6 --icmpv6-type 128 -j ACCEPT
--A INPUT -i enp2s0 -j DROP
--A FORWARD -i enp3s0 -p ipv6-icmp -j ACCEPT
--A FORWARD -i enp3s0 -o enp2s0 -j REJECT --reject-with icmp6-adm-prohibited
--A FORWARD -i wg0 -o enp2s0 -j REJECT --reject-with icmp6-adm-prohibited
--A FORWARD -i enp2s0 -j DROP
-COMMIT
-```
-
 #### 3.3 Commit Rules System-Wide
 Restore the local target files straight into operating memory, then use `netfilter-persistent` to auto-commit them permanently across reboots:
 ```bash
@@ -545,7 +474,6 @@ sudo netfilter-persistent save
 </details>
 
 ---
-
 
 ## Step 4: Encrypted DNS Stacking (Stubby + DNSmasq)
 
