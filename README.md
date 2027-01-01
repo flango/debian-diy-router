@@ -394,19 +394,28 @@ sudo nft list ruleset
 table inet filter {
 	set offline {
 		type ipv4_addr
-		elements = { 192.168.10.201, 192.168.10.202, 192.168.10.203, 192.168.10.204 }
+		elements = { 192.168.10.199, 192.168.10.201,
+			     192.168.10.202, 192.168.10.203,
+			     192.168.10.204, 192.168.10.250 }
 	}
 
 	set dns_bypass {
 		type ipv4_addr
-		elements = { 192.168.10.91, 192.168.10.92, 192.168.10.93, 192.168.10.99 }
+		elements = { 192.168.10.91, 192.168.10.92,
+			     192.168.10.93 }
+	}
+
+	set ftp_whitelist {
+		type ipv4_addr
+		elements = { 123.123.123.123 }
 	}
 
 	chain input {
 		type filter hook input priority filter; policy drop;
+		ct state invalid drop
 		ct state established,related accept
 		iif "lo" accept
-		ip6 nexthdr ipv6-icmp accept
+		ip6 nexthdr ipv6-icmp drop
 		iif "enp3s0" icmp type echo-request accept
 		iif "enp3s0" accept
 		iifname "wg0" accept
@@ -416,19 +425,20 @@ table inet filter {
 
 	chain forward {
 		type filter hook forward priority filter; policy drop;
-		ct state established,related accept
+		ct state invalid drop
 		iif "enp3s0" oif "enp2s0" ip saddr @offline drop
 		iif "enp2s0" oif "enp3s0" ip daddr @offline drop
-		iif "enp3s0" ip saddr != @dns_bypass tcp dport 853 drop
-		iif "enp3s0" ip saddr != @dns_bypass udp dport 853 drop
+		ct state established,related accept
+		tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu
+		iif "enp3s0" ip saddr != @dns_bypass tcp dport 853 reject with icmp port-unreachable
+		iif "enp3s0" ip saddr != @dns_bypass udp dport 853 reject with icmp port-unreachable
 		ct status dnat accept
+		iif "enp3s0" oif "enp2s0" reject with icmpv6 admin-prohibited
 		iif "enp3s0" oif "enp2s0" accept
 		iifname "wg0" oif "enp2s0" accept
 		iif "enp3s0" oifname "wg0" accept
 		iifname "wg0" oif "enp3s0" accept
-		tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu
 		iif "enp2s0" drop
-		iif "enp3s0" oif "enp2s0" reject with icmpv6 admin-prohibited
 	}
 
 	chain output {
@@ -437,14 +447,17 @@ table inet filter {
 
 	chain prerouting {
 		type nat hook prerouting priority dstnat; policy accept;
-		iif "enp3s0" ip saddr @dns_bypass accept
+		iif "enp3s0" ip saddr @dns_bypass meta l4proto { tcp, udp } th dport 53 accept
 		iif "enp3s0" udp dport 53 redirect to :53
 		iif "enp3s0" tcp dport 53 redirect to :53
+		iifname "wg0" udp dport 53 redirect to :53
+		iifname "wg0" tcp dport 53 redirect to :53
+		iif "enp3s0" udp dport 123 redirect to :123
 	}
 
 	chain postrouting {
 		type nat hook postrouting priority srcnat; policy accept;
-		oif "enp2s0" masquerade
+		meta nfproto ipv4 oif "enp2s0" masquerade
 	}
 }
 
