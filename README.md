@@ -6,7 +6,7 @@ Quick note, i do ad blocking on ipv4 level so ipv6 is killed for lan side to sto
 ## Features
 * **Bufferbloat Mitigation:** Optimized with BBR + FQ network congestion control for symmetrical fiber outside cgnat.
 * **Privacy-First DNS:** DNSmasq chained to Stubby for upstream DNS-over-TLS (DoT) with built-in malware blocking.
-* **Offline set for IOT and network devices:** nftables offline set to keep devices on lan only, no need for vlan.
+* **Offline set for IOT and network devices:** nftables offline set to keep devices on lan only, no need for vlans.
 * **Local NTP server:** chrony NTP server for offline set, and 123 redirect so all devices sync same time.
 * **Hardware Longevity:** Zram memory compression and minimized systemd journal logging to protect SSD lifespans.
 * **Secure VPN Gateway:** High-performance WireGuard server pre-configured with QR code profile generation for mobile devices.
