@@ -462,8 +462,8 @@ table inet filter {
 }
 
 ```
-<details>
-	
+</details>
+
 ---
 
 ## Step 4: Encrypted DNS Stacking (Stubby + DNSmasq)
