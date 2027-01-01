@@ -709,8 +709,8 @@ chronyd -Q -t 10 'server 192.168.10.1 iburst'
 
 ### 6.1 Key Generation
 ```bash
-sudo mkdir -p /etc/wireguard && sudo -i
-cd /etc/wireguard
+sudo mkdir -p /etc/wireguard && sudo mkdir -p /etc/wireguard/keys && sudo -i
+cd /etc/wireguard/keys
 umask 077
 
 # Server
@@ -734,13 +734,16 @@ chmod 600 *.key
 use sudo -i and then umask 077 before generating any new keys
 ```bash
 sudo -i
-cd /etc/wireguard
+cd /etc/wireguard/keys
 umask 077
 ```
 
 ### 6.2 Server Interface Assignment (`wg0.conf`)
 ```bash
-nano /etc/wireguard/wg0.conf
+sudo -i
+cd /etc/wireguard
+umask 077
+nano wg0.conf
 ```
 ```ini
 [Interface]
@@ -782,6 +785,7 @@ PersistentKeepalive = 25
 Name of the key file will be listed above the key using command below, making it easy to see keys and key names.
 ```bash
 sudo -i
+cd /wireguard/keys
 head -n 1 *.key
 exit
 ```
