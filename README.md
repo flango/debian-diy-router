@@ -194,7 +194,11 @@ sudo nano /etc/sysctl.d/99-router-latency.conf
 ```ini
 net.ipv4.tcp_low_latency = 1
 net.core.netdev_max_backlog = 5000
-
+```
+```bash
+sudo nano /etc/sysctl.d/99-router-latency-fiber-optional.conf
+```
+```ini
 # Fiber-optimized memory spaces (Up to 32MB TCP window sizes)
 net.core.rmem_max = 33554432
 net.core.wmem_max = 33554432
@@ -206,6 +210,7 @@ Commit all core network routing states to runtime:
 sudo sysctl --load=/etc/sysctl.d/99-ipforward.conf
 sudo sysctl --load=/etc/sysctl.d/99-tcp-congestion.conf
 sudo sysctl --load=/etc/sysctl.d/99-router-latency.conf
+sudo sysctl --load=/etc/sysctl.d/99-router-latency-fiber-optional.conf
 ```
 
 ---
