@@ -100,6 +100,27 @@ Map out static LAN allocations and standard dynamic WAN links:
 ```bash
 sudo nano /etc/network/interfaces
 ```
+IPv4 only default
+```ini
+# The loopback network interface
+auto lo
+iface lo inet loopback
+
+# WAN
+auto enp2s0
+# IPV4
+iface enp2s0 inet dhcp
+# IPV6
+#iface enp2s0 inet6 auto
+#    accept_ra 2
+
+# LAN
+auto enp3s0
+iface enp3s0 inet static
+	address 192.168.10.1
+	netmask 255.255.255.0
+```
+IPv6 version
 ```ini
 # WAN Interface
 auto enp2s0
@@ -124,12 +145,23 @@ Instruct the Debian kernel to route traffic between interfaces dynamically:
 ```bash
 sudo nano /etc/sysctl.d/99-ipforward.conf
 ```
+IPv4 only default
 ```ini
+# Enable IPv4 forward
+# ipv4 forward = 1 needed for router function
 net.ipv4.ip_forward = 1
+# ipv6 disabled
 net.ipv6.conf.all.forwarding = 0
 net.ipv6.conf.default.forwarding = 0
-# enp2s0 will accept IPv6 Router Advertisements
-net.ipv6.conf.enp2s0.accept_ra = 2
+```
+IPv6 supported version
+```ini
+net.ipv4.ip_forward = 1
+# ipv6 default forwarding template for router
+net.ipv6.conf.all.forwarding = 1
+net.ipv6.conf.default.forwarding = 1
+net.ipv6.conf.default.accept_ra = 0
+-net.ipv6.conf.enp2s0.accept_ra = 2
 ```
 
 ### 2.4 Congestion Control & Fiber Latency Tweaks
