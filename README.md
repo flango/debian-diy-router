@@ -462,16 +462,6 @@ table inet filter {
 }
 
 ```
-</details>
-
-#### 3.3 Commit Rules System-Wide
-Restore the local target files straight into operating memory, then use `netfilter-persistent` to auto-commit them permanently across reboots:
-```bash
-sudo iptables-restore < rules.v4
-sudo ip6tables-restore < rules.v6
-sudo netfilter-persistent save
-```
-</details>
 
 ---
 
