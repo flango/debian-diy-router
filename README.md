@@ -642,6 +642,7 @@ no-resolv
 dhcp-range=192.168.10.120,192.168.10.180,255.255.255.0,12h
 dhcp-option=option:router,192.168.10.1
 dhcp-option=option:dns-server,192.168.10.1
+dhcp-option=option:ntp-server,192.168.10.1
 dhcp-authoritative
 
 # --- Ad-Blocking & Caching ---
@@ -690,10 +691,60 @@ if it doesn't exists and write the IP and HOSTNAME beneath it.
 ```
 ---
 
+## Step 5: Chrony NTP server Integration
+### Enable chrony
+```bash
+sudo systemctl enable --now chrony
+```
+### Make it so chrony only listen to our local lan
+```bash
+sudo nano /etc/chrony/chrony.conf
+```
+Add the two lines below at the bottom or start of the config, commented line and config line
+```bash
+# Permit only your internal subnet(s) to query the server
+allow 192.168.10.0/24
+```
+### Now we need to restart chrony and check its setup to work on boot
+```bash
+sudo systemctl restart chrony
+sudo systemctl is-enabled chrony && sudo systemctl is-active chrony
+```
+### Chrony NTP server is already announced through dnsmasq and port 123 redirected.
+### Now we can check client usage
+```bash
+sudo chronyc clients
+```
+#### Should look like this
+```text
+Hostname                      NTP   Drop Int IntL Last     Cmd   Drop Int  Last
+===============================================================================
+server.ap.asgard                1      0   -   -   21m       0      0   -     -
+2ndfloor.ap.asgard             22      0   6   -    24       0      0   -     -
+vanntank.ap.asgard              4      0   4   -   819       0      0   -     -
+tvstue.ap.asgard               42      0   7   -   106       0      0   -     -
+```
+### Set local timezone
+```bash
+sudo timedatectl set-timezone Europe/Oslo
+```
+### Check current time
+```bash
+timedatectl
+```
+### Test chrony ntp server from another linux host with chrony
+#### Without timeout
+```bash
+chronyd -Q 'server 192.168.10.1 iburst'
+```
+#### With timeout
+```bash
+chronyd -Q -t 10 'server 192.168.10.1 iburst'
+```
 
-## Step 5: WireGuard Endpoint Integration
+## Step 6: WireGuard Endpoint Integration
 
-### 5.1 Key Generation
+### 6.1 Key Generation
 ```bash
 sudo mkdir -p /etc/wireguard && sudo -i
 cd /etc/wireguard
@@ -717,14 +768,14 @@ wg genpsk > laptop_psk.key
 chmod 600 *.key
 ```
 
-#### 5.1.1 Making new keys later on
+#### 6.1.1 Making new keys later on
 use sudo -i and then umask 077 before generating any new keys
 ```bash
 sudo -i
 umask 077
 ```
 
-### 5.2 Server Interface Assignment (`wg0.conf`)
+### 6.2 Server Interface Assignment (`wg0.conf`)
 ```bash
 nano /etc/wireguard/wg0.conf
 ```
@@ -750,7 +801,7 @@ AllowedIPs = 10.8.0.4/32
 exit
 sudo systemctl enable --now wg-quick@wg0
 ```
-### 5.3 Mobile Device Onboarding (QR Deploy)
+### 6.3 Mobile Device Onboarding (QR Deploy)
 Construct local peer file structures matching individual hardware profiles (e.g., phone.conf):
 ```ini
 [Interface]
@@ -764,7 +815,7 @@ Endpoint = <PUBLIC_WAN_IP_OR_DDNS>:51820
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
 ```
-### 5.4 Get keys
+### 6.4 Get keys
 Name of the key file will be listed above the key using command below, making it easy to see keys and key names.
 ```bash
 sudo -i
