@@ -168,29 +168,28 @@ net.ipv6.conf.default.accept_ra = 0
 ```
 
 ### 2.4 Congestion Control & Fiber Latency Tweaks
-Use the correct congestion scheduler for your enviroment / setup
-alongside targeted buffer parameters:
+#### Use the correct congestion scheduler for your enviroment / setup alongside targeted buffer parameters:
 
 ```bash
 sudo nano /etc/sysctl.d/99-tcp-congestion.conf
 ```
-congestion scheduler for symmetric fiber with its own ipv4 address, no cgnat
+##### congestion scheduler for symmetric fiber with its own ipv4 address, no cgnat
 ```ini
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 ```
-congestion scheduler for Cable/Coax/DSL
+##### congestion scheduler for Cable/Coax/DSL
 ```ini
 net.core.default_qdisc = cake
 net.ipv4.tcp_congestion_control = cubic
 ```
-congestion scheduler for CGNAT / Shared Residential
+##### congestion scheduler for CGNAT / Shared Residential
 ```ini
 net.core.default_qdisc = fq_codel
 net.ipv4.tcp_congestion_control = cubic
 ```
 
-Optimize internal queue depth allocations:
+#### Optimize internal queue depth allocations:
 ```bash
 sudo nano /etc/sysctl.d/99-router-latency.conf
 ```
@@ -198,7 +197,7 @@ sudo nano /etc/sysctl.d/99-router-latency.conf
 net.ipv4.tcp_low_latency = 1
 net.core.netdev_max_backlog = 5000
 ```
-Optional fiber optimization
+#### Optional fiber optimization
 ```bash
 sudo nano /etc/sysctl.d/99-router-latency-fiber-optional.conf
 ```
@@ -209,7 +208,7 @@ net.core.wmem_max = 33554432
 net.ipv4.tcp_rmem = 4096 87380 33554432
 net.ipv4.tcp_wmem = 4096 65536 33554432
 ```
-Commit all core network routing states to runtime:
+#### Commit all core network routing states to runtime:
 ```bash
 sudo sysctl --load=/etc/sysctl.d/99-ipforward.conf
 sudo sysctl --load=/etc/sysctl.d/99-tcp-congestion.conf
