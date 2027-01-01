@@ -174,17 +174,17 @@ alongside targeted buffer parameters:
 ```bash
 sudo nano /etc/sysctl.d/99-tcp-congestion.conf
 ```
-Symmetric fiber with its own ipv4 address, no cgnat
+congestion scheduler for symmetric fiber with its own ipv4 address, no cgnat
 ```ini
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 ```
-Cable/Coax/DSL
+congestion scheduler for Cable/Coax/DSL
 ```ini
 net.core.default_qdisc = cake
 net.ipv4.tcp_congestion_control = cubic
 ```
-CGNAT / Shared Residential
+congestion scheduler for CGNAT / Shared Residential
 ```ini
 net.core.default_qdisc = fq_codel
 net.ipv4.tcp_congestion_control = cubic
