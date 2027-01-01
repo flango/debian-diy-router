@@ -228,11 +228,10 @@ nano nftables.conf
 ```
 ```config
 #!/usr/sbin/nft -f
-
-# 1. Clear any existing rules for a clean, atomic reload
+# Clear any existing rules for a clean, atomic reload
 flush ruleset
 
-# 2. Interface Definitions (Edit these to match your hardware)
+# Interface Definitions (Edit these to match your hardware)
 define WAN_IF = "enp2s0"
 define LAN1_IF = "enp3s0"
 define VPN_IF = "wg0"
@@ -252,135 +251,98 @@ table inet filter {
     chain input {
         type filter hook input priority filter; policy drop;
 
-        # Allow established and related traffic (Stateful inspection)
-        ct state established,related accept
-
         # Drop only malformed, out-of-window, or unrecognized packets
         ct state invalid drop
-
+        # Allow established and related traffic (Stateful inspection)
+        ct state established,related accept
         # Allow Loopback (Localhost) - handles both IPv4 and IPv6 loopback
         iif "lo" accept
 
-        # --- IPv6 Handling, drop as default, accept needed for ipv6 ---
-        # Router Advertisements & Neighbor Discovery (SLAAC / gateway discovery)
-        iifname $WAN_IF ip6 nexthdr icmpv6 icmpv6 type {
-            nd-router-advert,
-            nd-neighbor-solicit,
-            nd-neighbor-advert,
-            packet-too-big,
-            destination-unreachable,
-            time-exceeded,
-            parameter-problem
-        } drop
+        # --- Uncomment below to enable IPv6 WAN requirements ---
+        # iifname $WAN_IF icmpv6 type { nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert, packet-too-big, destination-unreachable, time-exceeded, parameter-problem } accept
+        # iifname $WAN_IF udp dport 546 accept
 
-        # Allow incoming Ping (ICMP Echo) only from the Local LAN
+        # Allow Ping & Router Services from LAN and VPN
         iifname $LAN1_IF icmp type echo-request accept
+        iifname { $LAN1_IF, $VPN_IF } accept
 
-        # Allow LAN and VPN clients access to local router services (DNS, DHCP, SSH)
-        iifname $LAN1_IF accept
-        iifname $VPN_IF accept
-
-        # DHCPv6 client (if your ISP uses DHCPv6 or prefix delegation), drop default, accept needed for ipv6
-        iifname $WAN_IF udp dport 546 drop
-
-        # Allow WAN incoming connection for WireGuard handshake packets
+        # WireGuard VPN Handshake
         iifname $WAN_IF udp dport 51820 accept
-
-        # Explicitly drop any remaining incoming traffic hitting the WAN interface (enp2s0)
-        iifname $WAN_IF drop
     }
 
     chain forward {
         type filter hook forward priority filter; policy drop;
 
-        # OFFLINE SET BLOCKS (Checked immediately before established connections)
-        # Block offline set from sending data out to WAN (enp2s0)
-        iifname $LAN1_IF oifname $WAN_IF ip saddr @offline drop
+        # Drop only malformed, out-of-window, or unrecognized packets
+        ct state invalid drop
 
-        # Block unsolicited internet traffic (enp2s0) from hitting offline set
+        # Offline Set Blocks (Evaluated before established connections to sever active states immediately on reload)
+        iifname $LAN1_IF oifname $WAN_IF ip saddr @offline drop
         iifname $WAN_IF oifname $LAN1_IF ip daddr @offline drop
 
         # Allow established and related traffic (Stateful inspection)
         ct state established,related accept
 
-        # Dynamically fix MTU/MSS issues for WireGuard (TCPMSS clamping)
+        # TCPMSS Clamping for WireGuard
         tcp flags & (syn|rst) == syn tcp option maxseg size set rt mtu
 
-        # Block DoT so standard devices fall back to Port 53 (where they get hijacked to dnsmasq)
+        # Reject DoT so standard devices fall back to Port 53
         iifname $LAN1_IF ip saddr != @dns_bypass meta l4proto { tcp, udp } th dport 853 reject
 
-        # AUTOMATIC PORT FORWARDING FILTER
-        # Securely allows any traffic that matches a DNAT rule in the prerouting chain.
+        # Allow DNAT Port Forwards
         ct status dnat accept
 
-        # IPv6 Drop and Safe Reject Rules
-        ## Reject internal IPv6 traffic trying to go out to WAN so devices instantly fail over to IPv4, comment out this rule if enabling ipv6
+        # Reject internal IPv6 traffic so devices fail over to IPv4 immediately (Comment out if enabling IPv6)
         iifname $LAN1_IF oifname $WAN_IF meta nfproto ipv6 reject with icmpv6 type admin-prohibited
 
-        # IPv4 Forwarding & Outbound Routing
-        # Route internal traffic out to the internet
-        iifname $LAN1_IF oifname $WAN_IF accept
-        iifname $VPN_IF oifname $WAN_IF accept
-
-        # Inter-LAN / Inter-VPN Local Forwarding
+        # Outbound WAN & Inter-LAN/VPN Forwarding
+        iifname { $LAN1_IF, $VPN_IF } oifname $WAN_IF accept
         iifname $LAN1_IF oifname $VPN_IF accept
         iifname $VPN_IF oifname $LAN1_IF accept
-
-        # Global Drops (Handles all unhandled traffic, including any rogue IPv6 transit)
-        iifname $WAN_IF drop
-
     }
 
     chain output {
         type filter hook output priority filter; policy accept;
     }
 
-    # NAT CHAINS (Integrated safely inside the family-independent 'inet' table)
     chain prerouting {
         type nat hook prerouting priority dstnat; policy accept;
 
-        # Bypass DNS hijack ONLY for port 53 traffic from @dns_bypass
+        # Allow @dns_bypass devices to use external DNS on port 53
         iifname $LAN1_IF ip saddr @dns_bypass meta l4proto { tcp, udp } th dport 53 accept
 
-        # For ALL other devices, redirect their Port 53 requests to local dnsmasq
-		## LAN1
-        iifname $LAN1_IF udp dport 53 redirect to :53
-        iifname $LAN1_IF tcp dport 53 redirect to :53
-		## VPN
-        iifname $VPN_IF udp dport 53 redirect to :53
-        iifname $VPN_IF tcp dport 53 redirect to :53
+        # Redirect external Port 53 queries from all other LAN/VPN devices to local dnsmasq
+        iifname { $LAN1_IF, $VPN_IF } fib daddr type != local meta l4proto { tcp, udp } th dport 53 redirect to :53
 
-        # Redirect NTP port to local chrony ntp server on the router (applies to ALL devices)
-        iifname $LAN1_IF udp dport 123 redirect to :123
-
-        # PORT FORWARDING DNAT RULES
+        # Redirect external NTP queries to local chrony
+        iifname $LAN1_IF fib daddr type != local udp dport 123 redirect to :123
 
         # EXAMPLES
         # HOST1 (192.168.10.70)
         ## FTP
-        #iifname $WAN_IF tcp dport { 990, 40000-40100 } dnat ip to 192.168.10.70
+        #iif "enp2s0" tcp dport { 990, 40000-40100 } dnat ip to 192.168.10.70
         ## MINECRAFT BEDROCK DEDICATED SERVER
-        #iifname $WAN_IF tcp dport 19134 dnat ip to 192.168.10.70
-        #iifname $WAN_IF udp dport { 19134, 19145-19154 } dnat ip to 192.168.10.70
+        #iif "enp2s0" tcp dport 19134 dnat ip to 192.168.10.70
+        #iif "enp2s0" udp dport { 19134, 19145-19154 } dnat ip to 192.168.10.70
+
 
         # HOST2 (192.168.10.5)
         ## SUNSHINE
-        #iifname $WAN_IF tcp dport { 47984, 47989, 48010 } dnat ip to 192.168.10.5
-        #iifname $WAN_IF udp dport { 47998-48000, 48002, 48010 } dnat ip to 192.168.10.5
+        #iif "enp2s0" tcp dport { 47984, 47989, 48010 } dnat ip to 192.168.10.5
+        #iif "enp2s0" udp dport { 47998-48000, 48002, 48010 } dnat ip to 192.168.10.5
         ## XBOX APP PORTFORWARD
-        #iifname $WAN_IF tcp dport 3074 dnat ip to 192.168.10.5
-        #iifname $WAN_IF udp dport 3074 dnat ip to 192.168.10.5
+        #iif "enp2s0" tcp dport 3074 dnat ip to 192.168.10.5
+        #iif "enp2s0" udp dport 3074 dnat ip to 192.168.10.5
 
-        # XBOX CONSOLE (192.168.10.93)
+        # XBOX SERIES S (192.168.10.93)
         ## ALTERNATE ONLINE PORT
-        #iifname $WAN_IF tcp dport 50589 dnat ip to 192.168.10.93
-        #iifname $WAN_IF udp dport 50589 dnat ip to 192.168.10.93
+        #iif "enp2s0" tcp dport 50589 dnat ip to 192.168.10.93
+        #iif "enp2s0" udp dport 50589 dnat ip to 192.168.10.93
     }
 
     chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
 
-        # NAT/Masquerade local IPv4 traffic into the WAN interface IP
         meta nfproto ipv4 oifname $WAN_IF masquerade
     }
 }
