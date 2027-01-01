@@ -711,7 +711,6 @@ chronyd -Q -t 10 'server 192.168.10.1 iburst'
 ```bash
 sudo mkdir -p /etc/wireguard && sudo -i
 cd /etc/wireguard
-cd /root
 umask 077
 
 # Server
@@ -735,6 +734,7 @@ chmod 600 *.key
 use sudo -i and then umask 077 before generating any new keys
 ```bash
 sudo -i
+cd /etc/wireguard
 umask 077
 ```
 
