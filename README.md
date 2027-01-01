@@ -575,14 +575,14 @@ dhcp-host=a0:a0:a0:1a:1a:ab,192.168.10.93,XBOXSERIESS
 dhcp-host=5c:b9:00:00:00:00,192.168.10.199,HPPRINTER
 
 ```
-Replace my dummy mac addresses with your own, but use : as in how my dummy macs are presented,
+Replace the dummy mac addresses with your own, but use : as in how the dummy macs are presented,
 then the local ip address you want it to always have, and lastly hostname to make it easy to see and connect too.
 
 Now we need to make sure same hostnames are in our local hosts file that handle local lan adressing
 ```bash
 sudo nano /etc/hosts
 ```
-Copy below or replicate with your own static set ip's and hostnames like in my examples
+Copy below or replicate with your own static set ip's and hostnames like in the examples
 Local hosts is what interest us, just go below the written lines in your hosts file and create a #local hosts
 if it doesn't exists and write the IP and HOSTNAME beneath it.
 ```config
