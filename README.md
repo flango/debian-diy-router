@@ -178,11 +178,107 @@ sudo nano /etc/sysctl.d/99-tcp-congestion.conf
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 ```
+---
+
 ##### congestion scheduler for Cable/Coax/DSL
 ```ini
 net.core.default_qdisc = cake
 net.ipv4.tcp_congestion_control = cubic
 ```
+
+<details>
+  <summary>optional tweak to set 92% bandwidth limitation for better bufferbloat for cake</summary>
+
+###### Bandwidth tweak for cake
+
+```bash
+sudo -i
+nano setup-cake.sh
+```
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Ensure root
+if [[ $EUID -ne 0 ]]; then
+   echo "Please run as root (sudo ./setup-cake.sh)"
+   exit 1
+fi
+
+echo "=== CAKE SQM Configuration Helper (92% Bottleneck Target) ==="
+read -rp "Enter your WAN interface name (e.g., enp1s0, eth0): " WAN_IF
+read -rp "Enter your advertised DOWNLOAD speed in Mbps (e.g., 500): " DOWN_MBPS
+read -rp "Enter your advertised UPLOAD speed in Mbps (e.g., 50): " UP_MBPS
+
+# Calculate 92% in kbit (Mbps * 1000 * 0.92 = Mbps * 920)
+DOWN_KBIT=$(( DOWN_MBPS * 920 ))
+UP_KBIT=$(( UP_MBPS * 920 ))
+
+echo ""
+echo "Calculated CAKE limits (92%):"
+echo "  Download (ingress via ifb0): ${DOWN_KBIT}kbit"
+echo "  Upload   (egress via ${WAN_IF}): ${UP_KBIT}kbit"
+echo ""
+
+# Create the persistent apply script
+cat <<EOF > /usr/local/sbin/apply-cake.sh
+#!/usr/bin/env bash
+set -e
+
+WAN="${WAN_IF}"
+IFB="ifb0"
+DOWN="${DOWN_KBIT}kbit"
+UP="${UP_KBIT}kbit"
+
+# Clean existing qdiscs
+tc qdisc del dev "\$WAN" root 2>/dev/null || true
+tc qdisc del dev "\$WAN" ingress 2>/dev/null || true
+tc qdisc del dev "\$IFB" root 2>/dev/null || true
+
+# Egress (Upload) shaping on WAN
+tc qdisc add dev "\$WAN" root cake bandwidth "\$UP" diffserv4 nat wash
+
+# Ingress (Download) shaping via IFB
+modprobe ifb numifbs=1
+ip link set dev "\$IFB" up
+tc qdisc add dev "\$WAN" handle ffff: ingress
+tc filter add dev "\$WAN" parent ffff: protocol all u32 match u32 0 0 action mirred egress redirect dev "\$IFB"
+tc qdisc add dev "\$IFB" root cake bandwidth "\$DOWN" diffserv4 nat ingress wash
+EOF
+
+chmod +x /usr/local/sbin/apply-cake.sh
+
+# Create systemd service so it survives reboots
+cat <<EOF > /etc/systemd/system/cake-sqm.service
+[Unit]
+Description=CAKE SQM Traffic Shaping
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/apply-cake.sh
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now cake-sqm.service
+
+echo "Done! CAKE is active and enabled on boot."
+echo "To adjust speeds later, edit /usr/local/sbin/apply-cake.sh and run: systemctl restart cake-sqm"
+```
+```bash
+chmod +x setup-cake.sh
+./setup-cake.sh
+```
+###### 92% Bandwidth limitation should now be set and work
+</details>
+
+---
+
 ##### congestion scheduler for CGNAT / Shared Residential
 ```ini
 net.core.default_qdisc = fq_codel
