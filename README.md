@@ -24,10 +24,9 @@ Log in as `root` or use `sudo` to update the core system and pull down the requi
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-
-sudo apt install htop openssh-server \
-dnsmasq wireguard qrencode stubby \
-bind9-dnsutils zram-tools -y
+```
+```bash
+sudo apt install htop openssh-server dnsmasq wireguard qrencode stubby bind9-dnsutils zram-tools chrony -y
 ```
 
 ### 1.2 SSD Write Minimization & Zram
