@@ -195,6 +195,7 @@ sudo nano /etc/sysctl.d/99-router-latency.conf
 net.ipv4.tcp_low_latency = 1
 net.core.netdev_max_backlog = 5000
 ```
+Optional fiber optimization
 ```bash
 sudo nano /etc/sysctl.d/99-router-latency-fiber-optional.conf
 ```
