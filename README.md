@@ -325,7 +325,6 @@ table inet filter {
         #iif "enp2s0" tcp dport 19134 dnat ip to 192.168.10.70
         #iif "enp2s0" udp dport { 19134, 19145-19154 } dnat ip to 192.168.10.70
 
-
         # HOST2 (192.168.10.5)
         ## SUNSHINE
         #iif "enp2s0" tcp dport { 47984, 47989, 48010 } dnat ip to 192.168.10.5
@@ -343,6 +342,7 @@ table inet filter {
     chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
 
+        # NAT/Masquerade local IPv4 traffic into the WAN interface IP
         meta nfproto ipv4 oifname $WAN_IF masquerade
     }
 }
