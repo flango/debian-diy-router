@@ -323,7 +323,7 @@ sudo sysctl --load=/etc/sysctl.d/99-router-latency-fiber-optional.conf
 ```bash
 nano nftables.conf
 ```
-```config
+```bash
 #!/usr/sbin/nft -f
 # Clear any existing rules for a clean, atomic reload
 flush ruleset
@@ -487,7 +487,7 @@ sudo nft list ruleset
 <details>
 	    <summary>Click here to view how the ruleset should look like</summary>
 
-```text
+```bash
 table inet filter {
 	set offline {
 		type ipv4_addr
@@ -745,7 +745,7 @@ chronyd -Q -t 10 'server 192.168.10.1 iburst'
 
 ### 6.1 Key Generation
 ```bash
-sudo mkdir -p /etc/wireguard && sudo mkdir -p /etc/wireguard/keys && sudo -i
+sudo mkdir -p /etc/wireguard && sudo mkdir -p /etc/wireguard/keys && sudo mkdir -p /etc/wireguard/config &&sudo -i
 cd /etc/wireguard/keys
 umask 077
 
@@ -773,8 +773,15 @@ sudo -i
 cd /etc/wireguard/keys
 umask 077
 ```
-
-### 6.2 Server Interface Assignment (`wg0.conf`)
+### 6.2 Get keys
+Name of the key file will be listed above the key using command below, making it easy to see keys and key names.
+```bash
+sudo -i
+cd /wireguard/keys
+head -n 1 *.key
+exit
+```
+### 6.3 Server Interface Assignment (`wg0.conf`)
 ```bash
 sudo -i
 cd /etc/wireguard
@@ -803,8 +810,15 @@ AllowedIPs = 10.8.0.4/32
 exit
 sudo systemctl enable --now wg-quick@wg0
 ```
-### 6.3 Mobile Device Onboarding (QR Deploy)
+### 6.4 Mobile Device Onboarding (QR Deploy)
 Construct local peer file structures matching individual hardware profiles (e.g., phone.conf):
+```bash
+sudo -i
+cd /wireguard/config
+umask 077
+nano phone.conf
+exit
+```
 ```ini
 [Interface]
 PrivateKey = <PASTE_CONTENTS_OF_phone_private.key>
@@ -817,16 +831,10 @@ Endpoint = <PUBLIC_WAN_IP_OR_DDNS>:51820
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
 ```
-### 6.4 Get keys
-Name of the key file will be listed above the key using command below, making it easy to see keys and key names.
-```bash
-sudo -i
-cd /wireguard/keys
-head -n 1 *.key
-exit
-```
 Render an administrative, inline terminal deployment link profile for rapid QR capture over the air:
 ```bash
+sudo -i
+cd /etc/wireguard/conf
 qrencode -t ansiutf8 < phone.conf
 ```
 ---
