@@ -779,7 +779,6 @@ Name of the key file will be listed above the key using command below, making it
 sudo -i
 cd /wireguard/keys
 head -n 1 *.key
-exit
 ```
 ### 6.3 Server Interface Assignment (`wg0.conf`)
 ```bash
@@ -817,7 +816,6 @@ sudo -i
 cd /wireguard/config
 umask 077
 nano phone.conf
-exit
 ```
 ```ini
 [Interface]
@@ -831,11 +829,21 @@ Endpoint = <PUBLIC_WAN_IP_OR_DDNS>:51820
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
 ```
-Render an administrative, inline terminal deployment link profile for rapid QR capture over the air:
+Render config as QR code
+```bash
+qrencode -t ansiutf8 < phone.conf
+```
+```bash
+exit
+```
+To remake QR code from config
 ```bash
 sudo -i
 cd /etc/wireguard/conf
 qrencode -t ansiutf8 < phone.conf
+```
+```bash
+exit
 ```
 ---
 
