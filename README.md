@@ -16,6 +16,7 @@ Quick note, i do ad blocking on ipv4 level so ipv6 is killed for lan side to sto
 * WAN = enp2s0
 * LAN = enp3s0
 * WIREGUARD = wg0
+* Ignore sudo -i if you are already in root shell, just follow the rest
 
 ---
 
